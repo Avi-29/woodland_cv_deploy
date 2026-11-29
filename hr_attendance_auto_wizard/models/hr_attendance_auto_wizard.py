@@ -4,7 +4,9 @@ from datetime import datetime, time, timedelta
 import pytz
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
+
+from .hr_department import SUPER_ADMIN_GROUP
 
 DEFAULT_TZ = 'Asia/Dhaka'
 DEFAULT_CHECK_IN_HOUR = 9   # 9:00 AM
@@ -34,6 +36,32 @@ class HrAttendanceAutoWizard(models.TransientModel):
     day_off_count = fields.Integer(string='Day-offs Skipped', readonly=True)
     existing_count = fields.Integer(string='Already Present', readonly=True)
     total_days = fields.Integer(compute='_compute_total_days', string='Total Days in Range')
+    is_super_admin = fields.Boolean(compute='_compute_is_super_admin')
+
+    def _compute_is_super_admin(self):
+        is_super_admin = self.env.user.has_group(SUPER_ADMIN_GROUP)
+        for wizard in self:
+            wizard.is_super_admin = is_super_admin
+
+    def _needs_sudo(self):
+        """Check the current user may auto-create attendance for the employee.
+
+        Super Admin: allowed for anyone, using their own create rights.
+        HR Administrator: allowed only when the employee's department has
+        "Allow Auto Attendance" ticked; attendance is then created with sudo,
+        since create on hr.attendance is otherwise granted to Super Admin only.
+        Returns True when sudo is needed.
+        """
+        user = self.env.user
+        if user.has_group(SUPER_ADMIN_GROUP):
+            return False
+        department = self.employee_id.sudo().department_id
+        if user.has_group('hr.group_hr_manager') and department.allow_auto_attendance:
+            return True
+        raise AccessError(_(
+            'You can auto-create attendance only for employees of departments '
+            'with "Allow Auto Attendance" ticked. %s is in department "%s".'
+        ) % (self.employee_id.name, department.name or _('None')))
 
     @api.depends('date_from', 'date_to')
     def _compute_total_days(self):
@@ -68,12 +96,13 @@ class HrAttendanceAutoWizard(models.TransientModel):
         if self.date_from > self.date_to:
             raise UserError(_('Date From must be on or before Date To.'))
 
+        use_sudo = self._needs_sudo()
         employee = self.employee_id
         local_tz = self._get_tz(employee)
 
         # Existing attendance dates (converted to employee's local date so we don't
         # accidentally recreate attendance that already exists for that local day).
-        existing_atts = self.env['hr.attendance'].search([
+        existing_atts = self.env['hr.attendance'].sudo(use_sudo).search([
             ('employee_id', '=', employee.id),
             ('check_in', '>=', datetime.combine(self.date_from, time.min)),
             ('check_in', '<=', datetime.combine(self.date_to + timedelta(days=1), time.min)),
@@ -86,7 +115,7 @@ class HrAttendanceAutoWizard(models.TransientModel):
             existing_dates.add(local_dt.date())
 
         # Approved leaves overlapping the range.
-        leaves = self.env['hr.leave'].search([
+        leaves = self.env['hr.leave'].sudo(use_sudo).search([
             ('employee_id', '=', employee.id),
             ('state', '=', 'validate'),
             ('request_date_from', '<=', self.date_to),
@@ -151,10 +180,13 @@ class HrAttendanceAutoWizard(models.TransientModel):
         if self.state != 'computed':
             raise UserError(_('Please click "Compute Days" first.'))
 
+        # Re-checked here: the employee may have been changed after computing.
+        use_sudo = self._needs_sudo()
         employee = self.employee_id
         local_tz = self._get_tz(employee)
 
-        Attendance = self.env['hr.attendance']
+        Attendance = self.env['hr.attendance'].sudo(use_sudo).with_context(
+            attendance_log_source='auto_wizard')
         created = 0
         for line in self.line_ids.filtered('selected'):
             check_in_local, check_out_local = self._get_day_hours(line.date, local_tz)

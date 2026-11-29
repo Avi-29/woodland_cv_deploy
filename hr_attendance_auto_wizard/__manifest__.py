@@ -1,6 +1,6 @@
 {
     'name': 'HR Attendance Auto Wizard',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'summary': 'Bulk-create attendance for a date range, skipping day-offs and absences',
     'description': """
 Automatic Attendance Creation Wizard

@@ -7,8 +7,21 @@
     <field name="arch" type="xml">
         <form string="Print Employee ID Badges">
             <group>
-                <field name="badge_no_from"/>
-                <field name="badge_no_to"/>
+                <field name="print_by" widget="radio" options="{'horizontal': true}"/>
+                <field name="badge_no_from"
+                       invisible="print_by != 'range'"
+                       required="print_by == 'range'"/>
+                <field name="badge_no_to"
+                       invisible="print_by != 'range'"
+                       required="print_by == 'range'"/>
+                <field name="department_ids" widget="many2many_tags"
+                       options="{'no_create': true}"
+                       invisible="print_by != 'department'"
+                       required="print_by == 'department'"/>
+                <field name="badge_list"
+                       placeholder="e.g. 101, 105, 230"
+                       invisible="print_by != 'badge_list'"
+                       required="print_by == 'badge_list'"/>
             </group>
             <footer>
                 <button name="action_print_badges" type="object"
@@ -20,7 +33,7 @@
 </record>
 
 <record id="action_hr_badge_print_wizard" model="ir.actions.act_window">
-    <field name="name">Print ID Badges (Badge No. Range)</field>
+    <field name="name">Print ID Badges</field>
     <field name="res_model">hr.badge.print.wizard</field>
     <field name="view_mode">form</field>
     <field name="target">new</field>

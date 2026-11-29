@@ -8,8 +8,9 @@
             <form string="Automatic Attendance Creation">
                 <group>
                     <group>
+                        <field name="is_super_admin" invisible="1"/>
                         <field name="employee_id" options="{'no_create': True}"
-                              />
+                               domain="[] if is_super_admin else [('department_id.allow_auto_attendance', '=', True)]"/>
                         <field name="employee_day_off_day"/>
                     </group>
                     <group>
@@ -56,6 +57,21 @@
               name="Auto-Create Attendance"
               parent="hr_attendance.menu_hr_attendance_configuration"
               action="action_hr_attendance_auto_wizard"
+              groups="hr.group_hr_manager"
               sequence="50"/>
+
+    <!-- Super Admin only: lets HR Administrators auto-create attendance for
+         this department's employees. -->
+    <record id="view_department_form_auto_attendance" model="ir.ui.view">
+        <field name="name">hr.department.form.auto.attendance</field>
+        <field name="model">hr.department</field>
+        <field name="inherit_id" ref="hr.view_department_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='eligible_for_bonus']" position="after">
+                <field name="allow_auto_attendance"
+                       groups="woodland_attendance_extend.group_hr_super_admin"/>
+            </xpath>
+        </field>
+    </record>
 
 </odoo>
