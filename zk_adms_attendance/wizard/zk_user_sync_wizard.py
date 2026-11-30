@@ -96,7 +96,7 @@ class ZkUserSyncWizard(models.TransientModel):
                 max_possible += 1                          # USERINFO
                 max_possible += len(user.fingerprint_ids.filtered('valid'))
                 max_possible += len(user.face_ids.filtered('valid'))
-                if self.include_photo and user.employee_id.image_1920:
+                if self.include_photo and user._zk_has_photo_to_push():
                     max_possible += 1                       # Photo
         skipped = max_possible - queued
 

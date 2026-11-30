@@ -20,6 +20,8 @@ These sets are maintained automatically during upsert.  The sync wizard and
 from odoo import models, fields, api, _
 import logging
 
+from ..photo import is_svg
+
 _logger = logging.getLogger(__name__)
 
 PRIVILEGE = [
@@ -301,7 +303,7 @@ class ZkEnrolledUser(models.Model):
                             face.enrolled_device_ids = [(4, device.id)]
 
                 # ── Photo (same picture pushed to every device) ───────────
-                if include_photo and user.employee_id.image_1920:
+                if include_photo and user._zk_has_photo_to_push():
                     if force or device.id not in already_has_photo:
                         CmdModel.create({
                             'device_id':      device.id,
@@ -314,6 +316,12 @@ class ZkEnrolledUser(models.Model):
                         already_has_photo.add(device.id)
 
         return queued
+
+    def _zk_has_photo_to_push(self):
+        """False when empty or only the SVG initials Odoo generates."""
+        self.ensure_one()
+        image = self.employee_id.image_1920
+        return bool(image) and not is_svg(image)
 
     def build_userpic_cmd(self) -> str:
         """Build the ADMS command to push this employee's current Odoo

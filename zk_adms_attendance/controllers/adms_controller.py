@@ -19,6 +19,8 @@ from psycopg2 import errors as pg_errors
 from odoo import http, fields
 from odoo.http import request, Response
 
+from ..photo import is_photo
+
 _logger = logging.getLogger(__name__)
 OK   = 'OK'
 FAIL = 'FAIL'
@@ -250,6 +252,12 @@ class AdmsController(http.Controller):
         pin     = str(kv.get('PIN', '')).strip()
         content = kv.get('Content', '')
         if not pin or not content:
+            return
+        if not is_photo(content):
+            # e.g. SVG initials returned by a device: saved here they would
+            # become text/plain and show as "Binary file".
+            _logger.info('ZK photo: ignored PIN=%s from %s (not a JPEG/PNG)',
+                         pin, device.serial_number)
             return
         try:
             with request.env.cr.savepoint():

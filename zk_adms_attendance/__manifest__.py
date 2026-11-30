@@ -1,6 +1,6 @@
 {
     'name': 'ZKTeco ADMS Attendance',
-    'version': '19.0.3.0.0',
+    'version': '19.0.3.0.1',
     'category': 'Human Resources/Attendance',
     'summary': 'ZKTeco ADMS push protocol — attendance, enrollment sync, command queue',
     'author': 'Your Company',
