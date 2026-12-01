@@ -128,6 +128,12 @@
                 <field name="is_late_eligible"/>
                 <field name="is_12_hour_shift" string="12-Hour Shift Employee"
                        help="Enable for Day (06:00-18:00) / Night (18:00-06:00) employees. Prevents shift window overlap mismatches."/>
+                <field name="override_shift_time" widget="boolean_toggle"
+                       options="{'autosave': False}"
+                       groups="woodland_attendance_extend.group_hr_super_admin"/>
+                <field name="shift_start_time" widget="float_time"
+                       invisible="not override_shift_time"
+                       groups="woodland_attendance_extend.group_hr_super_admin"/>
 
             </xpath>
 

@@ -1,4 +1,5 @@
 from odoo import models, fields, api,_
+from odoo.exceptions import ValidationError
 from datetime import timedelta
 import pytz
 
@@ -21,6 +22,12 @@ class HrEmployee(models.Model):
              "between those two shifts."
     )
 
+    @api.constrains('override_shift_time', 'shift_start_time')
+    def _check_shift_start_time(self):
+        for emp in self.sudo():
+            if emp.override_shift_time and not 0 <= round(emp.shift_start_time * 60) < 24 * 60:
+                raise ValidationError(_('Shift Start Time must be between 00:00 and 23:59.'))
+
     def _attendance_action_change(self, geo_information=None):
         # Tag the creation log with where the check-in came from (mobile/kiosk/systray).
         mode = (geo_information or {}).get('mode')
@@ -36,6 +43,18 @@ class HrEmployee(models.Model):
         string="Eligible For Late Marking", default=True,
         help="If disabled, this employee's check-ins are never flagged as late, "
              "regardless of the shift's grace period.")
+    # Field-level groups: enforced on every read/write (form, import, RPC), so
+    # only Super Admin can see or change these. Server code must use sudo().
+    override_shift_time = fields.Boolean(
+        string="Override Shift Time", copy=False, tracking=True,
+        groups="woodland_attendance_extend.group_hr_super_admin",
+        help="Calculate late from this employee's own Shift Start Time instead "
+             "of the detected shift's start time.")
+    shift_start_time = fields.Float(
+        string="Shift Start Time", copy=False, tracking=True,
+        groups="woodland_attendance_extend.group_hr_super_admin",
+        help="24-hour local time (Asia/Dhaka), e.g. 09:30 or 21:00. The standard "
+             "late grace minutes are added to it.")
     fathers_name =fields.Char(string="Fathers's Name")
     mothers_name =fields.Char(string="Mothers's Name")
     joining_date=fields.Date(string="Joining Date")

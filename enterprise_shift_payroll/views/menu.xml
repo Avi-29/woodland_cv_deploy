@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
-    <menuitem id="menu_payroll_root"       name="Payroll"           sequence="95"/>
+    <menuitem id="menu_payroll_root"       name="Payroll"           sequence="95"
+              web_icon="enterprise_shift_payroll,static/description/icon.png"/>
     <menuitem id="menu_payroll_payslips"   name="All Payslips"
               parent="menu_payroll_root"   action="action_payroll_payslip"          sequence="20"/>
     <menuitem id="menu_daily_payroll" sequence="30"

@@ -76,6 +76,20 @@ class ZkAttendanceProcessor(models.Model):
 
         return best_shift, best_windows
 
+    def _override_late_after(self, local_punch_dt, start_time):
+        """Moment after which a punch is late for an overridden start time.
+
+        Uses the occurrence of start_time nearest the punch (yesterday, today
+        or tomorrow), so starts around midnight resolve to the right day.
+        """
+        midnight = local_punch_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = midnight + timedelta(minutes=round(start_time * 60))
+        shift_start = min(
+            (start + timedelta(days=d) for d in (-1, 0, 1)),
+            key=lambda s: abs(local_punch_dt - s))
+        grace_minutes = self.env.company.attendance_late_grace_minutes or 15
+        return shift_start + timedelta(minutes=grace_minutes)
+
     # ------------------------------------------------------------------
     # Auto-checkout threshold
     # ------------------------------------------------------------------
@@ -225,7 +239,13 @@ class ZkAttendanceProcessor(models.Model):
         marked_as_day_off = False
         notes = False
 
-        if shift and employee.is_late_eligible:
+        # sudo: the override fields are readable by Super Admin only, while
+        # punches may be processed by any user.
+        override = employee.sudo()
+        if employee.is_late_eligible and override.override_shift_time:
+            is_late = local_punch_naive > self._override_late_after(
+                local_punch_naive, override.shift_start_time)
+        elif shift and employee.is_late_eligible:
             if (    shift.is_morning_shift
                     and employee.department_id
                     and employee.department_id.is_morning_shift
